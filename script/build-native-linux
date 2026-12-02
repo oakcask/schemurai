@@ -13,7 +13,10 @@ esac
 
 installer=$(mktemp)
 curl --fail --silent --show-error --location https://sh.rustup.rs --output "$installer"
-sh "$installer" -y --profile minimal --default-toolchain stable --no-modify-path
+sh "$installer" -y --profile minimal --default-toolchain none --no-modify-path
 # shellcheck disable=SC1091
 . "$HOME/.cargo/env"
+rustup toolchain install
+toolchain=$(rustup show active-toolchain)
+rustup default "${toolchain%% *}"
 ruby script/build-native-extension native

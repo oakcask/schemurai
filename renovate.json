@@ -18,6 +18,10 @@
   },
   "packageRules": [
     {
+      "matchManagers": ["rust-toolchain"],
+      "semanticCommitType": "chore"
+    },
+    {
       "matchDatasources": ["npm"],
       "minimumReleaseAge": "5 day"
     },
