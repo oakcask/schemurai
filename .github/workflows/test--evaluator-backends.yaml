@@ -76,7 +76,7 @@ jobs:
           ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true
       - name: Install Rust toolchain
-        run: rustup show active-toolchain
+        run: rustup toolchain install --default
       - name: Build Rust extension
         working-directory: ext/schemurai_native
         run: |
