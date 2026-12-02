@@ -42,7 +42,10 @@ jobs:
       - name: Fetch schemas and verify upstream licenses at pinned revisions
         run: ruby script/fetch-real-world-schemas
       - name: Install Rust toolchain
-        run: rustup toolchain install --default
+        run: |
+          rustup toolchain install
+          toolchain=$(rustup show active-toolchain)
+          rustup default "${toolchain%% *}"
       - name: Build native backend
         working-directory: ext/schemurai_native
         run: |
