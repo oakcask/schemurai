@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: workflow-script/release-please/pnpm-lock.yaml
       - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
       - name: Install Rust toolchain
-        run: rustup toolchain install stable --profile minimal
+        run: rustup show active-toolchain
       - name: Install release PR dependencies
         working-directory: workflow-script/release-please
         run: pnpm install --frozen-lockfile --ignore-scripts

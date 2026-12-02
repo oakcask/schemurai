@@ -28,7 +28,7 @@ jobs:
           ruby-version: "4.0"
           bundler-cache: true
       - name: Install Rust toolchain
-        run: rustup toolchain install stable --profile minimal
+        run: rustup show active-toolchain
       - name: Build native backend
         working-directory: ext/schemurai_native
         run: |
