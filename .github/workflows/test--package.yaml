@@ -45,6 +45,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   native-gems:
     uses: ./.github/workflows/shared--native-gems.yaml
@@ -70,10 +74,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-        ruby-version:
-          - "4.0.0"
-          - "4.0"
+        # Cover both CPUs and Ruby endpoints; binary gems retain the full matrix.
+        include:
+          - os: ubuntu-24.04
+            ruby-version: "4.0.0"
+          - os: ubuntu-24.04-arm
+            ruby-version: "4.0"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
@@ -94,12 +100,8 @@ jobs:
 
   without-cargo:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-        ruby-version: ["4.0.0", "4.0"]
-    runs-on: ${{ matrix.os }}
+    # This checks optional-extension installation, not native CPU compatibility.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -110,7 +112,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
         with:
-          ruby-version: ${{ matrix.ruby-version }}
+          ruby-version: "4.0"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: schemurai-package
