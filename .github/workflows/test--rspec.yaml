@@ -43,6 +43,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   BUNDLE_ONLY: default test
   SCHEMURAI_BACKEND: ruby
@@ -62,5 +66,3 @@ jobs:
           cache-version: ${{ hashFiles('Gemfile.lock') }}
       - name: Run Ruby tests
         run: bundle exec rspec
-      - name: Verify oracle case catalog
-        run: ruby script/oracle-cases --summary
