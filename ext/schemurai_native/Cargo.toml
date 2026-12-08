@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 base64-simd = "0.8.0"
 base64-turbo = "0.6.2"
-memchr = "2.8.3"
+memchr = "2.8.4"
 num-bigint = "0.5.1"
 num-rational = { version = "0.4.2", default-features = false, features = ["std"] }
 num-traits = "0.2.19"
