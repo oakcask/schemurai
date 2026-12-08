@@ -29,9 +29,18 @@ dependencies = [
 
 [[package]]
 name = "base64-turbo"
-version = "0.6.0"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "488211f02b1944ca9d57949a7bac44db4c19953e6078aff0c7048d02b212993e"
+checksum = "08deb8275bddc289fcfef4a6f50538dd398091b4e81c777b4bdab4dbbcbcf282"
+dependencies = [
+ "cpu-dispatch",
+]
+
+[[package]]
+name = "cpu-dispatch"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacabce4f77ae93ab2c7775fc0bfbdc7acd6e9121eced826d813c0c9116da85b"
 
 [[package]]
 name = "memchr"
