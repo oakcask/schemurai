@@ -13,7 +13,7 @@ num-bigint = "0.5.1"
 num-rational = { version = "0.4.2", default-features = false, features = ["std"] }
 num-traits = "0.2.19"
 regex-automata = "0.4.19"
-regex-syntax = "0.8.11"
+regex-syntax = "0.8.12"
 ryu = "1.0.23"
 simdutf8 = { version = "0.1.5", features = ["aarch64_neon"] }
 
