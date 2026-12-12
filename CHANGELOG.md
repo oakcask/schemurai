@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.1.2](https://github.com/oakcask/schemurai/compare/v3.1.1...v3.1.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update dependency release-please to v17.11.2 ([#301](https://github.com/oakcask/schemurai/issues/301)) ([fa661ea](https://github.com/oakcask/schemurai/commit/fa661ea94b19b6a17aa8405fb99c0fe040c582f8))
+* **deps:** update rust crate base64-turbo to 0.6.0 ([#279](https://github.com/oakcask/schemurai/issues/279)) ([64e39a0](https://github.com/oakcask/schemurai/commit/64e39a0bc25e9e44bccf666129022ad3c99eca7a))
+* **deps:** update rust crate base64-turbo to 0.6.2 ([#310](https://github.com/oakcask/schemurai/issues/310)) ([fb70634](https://github.com/oakcask/schemurai/commit/fb706340b173e5c2fc3090ae7223aebd7e12799e))
+* **deps:** update rust crate memchr to 2.8.4 ([#311](https://github.com/oakcask/schemurai/issues/311)) ([84c887f](https://github.com/oakcask/schemurai/commit/84c887f4bd9432a5b12d475b31435dd8d416981e))
+* **deps:** update rust crate regex-automata to 0.4.19 ([#313](https://github.com/oakcask/schemurai/issues/313)) ([753a7a6](https://github.com/oakcask/schemurai/commit/753a7a65914f87c6e4641492f024e2e006168d46))
+* **deps:** update rust crate regex-syntax to 0.8.12 ([#314](https://github.com/oakcask/schemurai/issues/314)) ([4160b79](https://github.com/oakcask/schemurai/commit/4160b793db1eeb8af549caf8ba2f8ec53d788b06))
+* encapsulate native Ruby value handles and views ([7865eba](https://github.com/oakcask/schemurai/commit/7865ebab10fc703c451c4d3a0f7d19b5f006bab2))
+* normalize Ruby kind checks with RTEST ([#288](https://github.com/oakcask/schemurai/issues/288)) ([3f42f89](https://github.com/oakcask/schemurai/commit/3f42f893890141d8912fe33eb985d2f395e072a9))
+
 ## [3.1.1](https://github.com/oakcask/schemurai/compare/v3.1.0...v3.1.1) (2026-10-31)
 
 
