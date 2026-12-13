@@ -79,6 +79,7 @@ parity checks used by the cached-VM runners.
 | Runner under `native/runtime/` | Workload / purpose |
 | --- | --- |
 | `comparison.rb` | VM/native public API comparison with YJIT, valid/invalid controls, complete error parity, native coverage and allocations |
+| `pattern_encoding.rb` | Native-only Unicode pattern timing by constructed/parsed/verified coderange; fresh inputs per method, VM parity checked after timing |
 | `policies.rb` | VM/native comparison of sparse/dense properties and nested applicators/references |
 | `enum.rb` | VM/native enum lookup, first/last/missing choices and scalar/object values |
 | `unique_large.rb` | VM/native uniqueness of large shuffled integer arrays; requires YJIT |
