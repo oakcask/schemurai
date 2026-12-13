@@ -289,6 +289,7 @@ enum RecordCheck {
 #[derive(Debug)]
 struct RecordObject {
     fields: Vec<RecordField>,
+    native_diagnostics: bool,
     short_index: Option<RecordShortIndex>,
     // Immutable schema handle, used only to choose a lookup strategy.
     identity_hint: Value,
@@ -593,6 +594,7 @@ impl Object {
         let fields: Vec<_> = fields.into_values().collect();
         let short_index = RecordShortIndex::compile(&fields);
         self.record = Some(RecordObject {
+            native_diagnostics: false,
             identity_hint: self
                 .properties
                 .first()
@@ -1196,6 +1198,14 @@ impl Engine {
                                 // when VM keys and input keys share an fstring.
                                 field.name = self.retain(key);
                             }
+                            let boolean = |node: usize| {
+                                matches!(self.nodes[node].as_slice(), [Op::Boolean(_)])
+                            };
+                            record.native_diagnostics = record.fields.iter().all(|field| {
+                                field
+                                    .child
+                                    .is_none_or(|child| field.check.is_some() || boolean(child))
+                            }) && object.additional.is_none_or(boolean);
                         }
                         Op::Object(
                             if opcode == OP_TYPED_OBJECT {

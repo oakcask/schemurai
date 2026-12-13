@@ -1007,7 +1007,11 @@ impl Execution<'_> {
                                     && !object
                                         .header
                                         .runtime_required(self.caches, TYPE_OBJECT)
-                                    && object.record.is_some() =>
+                                    && object
+                                        .record
+                                        .as_ref()
+                                        .is_some_and(|record| record.native_diagnostics)
+                                    && unsafe { sn_small_hash_ordinary_proof() } != 0 =>
                             {
                                 Some(object)
                             }

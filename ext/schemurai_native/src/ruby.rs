@@ -353,6 +353,7 @@ unsafe extern "C" {
         number: *mut f64,
     ) -> i32;
     pub(super) fn sn_small_hash(value: Value, entries: *mut Value) -> i32;
+    pub(super) fn sn_small_hash_ordinary_proof() -> i32;
     pub(super) fn sn_true(value: Value) -> i32;
     pub(super) fn sn_truthy(value: Value) -> i32;
     pub(super) fn sn_fixnum(value: Value) -> i32;
