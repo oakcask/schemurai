@@ -289,6 +289,7 @@ enum RecordCheck {
 #[derive(Debug)]
 struct RecordObject {
     fields: Vec<RecordField>,
+    native_diagnostics: bool,
     short_index: Option<RecordShortIndex>,
     // Immutable schema handle, used only to choose a lookup strategy.
     identity_hint: Value,
@@ -593,6 +594,7 @@ impl Object {
         let fields: Vec<_> = fields.into_values().collect();
         let short_index = RecordShortIndex::compile(&fields);
         self.record = Some(RecordObject {
+            native_diagnostics: false,
             identity_hint: self
                 .properties
                 .first()
@@ -1196,6 +1198,14 @@ impl Engine {
                                 // when VM keys and input keys share an fstring.
                                 field.name = self.retain(key);
                             }
+                            let boolean = |node: usize| {
+                                matches!(self.nodes[node].as_slice(), [Op::Boolean(_)])
+                            };
+                            record.native_diagnostics = record.fields.iter().all(|field| {
+                                field
+                                    .child
+                                    .is_none_or(|child| field.check.is_some() || boolean(child))
+                            }) && object.additional.is_none_or(boolean);
                         }
                         Op::Object(
                             if opcode == OP_TYPED_OBJECT {
@@ -2000,6 +2010,15 @@ impl Execution<'_> {
         depth: usize,
         active: scope::Context<'_>,
     ) -> Verdict {
+        self.object_scan::<false>(r, value, depth, active)
+    }
+    fn object_scan<const DIAGNOSTIC: bool>(
+        &self,
+        r: &Object,
+        value: Value,
+        depth: usize,
+        active: scope::Context<'_>,
+    ) -> Verdict {
         if !self.budget.checkpoint() {
             return Unsupported;
         }
@@ -2011,7 +2030,7 @@ impl Execution<'_> {
             let mut buffer = std::mem::MaybeUninit::<[Value; 16]>::uninit();
             let len = unsafe { sn_small_hash(value, buffer.as_mut_ptr().cast()) };
             if len == SMALL_HASH_TOO_LARGE {
-                return if unsafe { sn_kind(value) } == TYPE_OBJECT {
+                return if !DIAGNOSTIC && unsafe { sn_kind(value) } == TYPE_OBJECT {
                     self.object_general(r, value, depth, active)
                 } else {
                     Unsupported
@@ -2021,6 +2040,9 @@ impl Execution<'_> {
                 return Unsupported;
             }
             let ordinary = len & SMALL_HASH_ORDINARY != 0;
+            if DIAGNOSTIC && !ordinary {
+                return Unsupported;
+            }
             let len = len & SMALL_HASH_COUNT_MASK;
             let status = bounds(len as usize, r.min, r.max);
             if status != Valid {
@@ -2052,7 +2074,7 @@ impl Execution<'_> {
                 if !self.budget.checkpoint() {
                     return Unsupported;
                 }
-                if record_entry(&mut context, entry[0], entry[1]) != Valid {
+                if record_entry::<DIAGNOSTIC>(&mut context, entry[0], entry[1]) != Valid {
                     return Unsupported;
                 }
             }
@@ -2282,7 +2304,11 @@ fn indexed_record_field(record: &RecordObject, key: Value) -> Option<&RecordFiel
                     || unsafe { sn_string_equal(field.key, key) } != 0)
         })
 }
-fn record_entry(c: &mut RecordContext<'_, '_>, key: Value, value: Value) -> Verdict {
+fn record_entry<const DIAGNOSTIC: bool>(
+    c: &mut RecordContext<'_, '_>,
+    key: Value,
+    value: Value,
+) -> Verdict {
     let field = if c.indexed {
         indexed_record_field(c.record, key)
     } else {
@@ -2335,12 +2361,16 @@ fn record_entry(c: &mut RecordContext<'_, '_>, key: Value, value: Value) -> Verd
                     if !c.engine.caches.dynamic_calls() =>
                 {
                     let status = length_guarded(value, required, min, max);
-                    if status == Unsupported {
+                    if status == Unsupported && !DIAGNOSTIC {
                         c.engine.record_value(child, value, c.depth, c.active)
                     } else {
                         status
                     }
                 }
+                _ if DIAGNOSTIC => match c.engine.nodes[child].as_slice() {
+                    [Op::Boolean(valid)] => verdict(*valid),
+                    _ => Unsupported,
+                },
                 _ => c.engine.record_value(child, value, c.depth, c.active),
             }
         } else {

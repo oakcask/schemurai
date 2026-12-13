@@ -519,6 +519,13 @@ static int small_entry(VALUE key, VALUE value, VALUE context) {
     h->count++;
     return ST_CONTINUE;
 }
+int sn_small_hash_ordinary_proof(void) {
+#ifdef SCHEMURAI_AR_HASH_PROOF
+    return 1;
+#else
+    return 0;
+#endif
+}
 /* Only opaque borrowed handles go into a fixed stack buffer. No Ruby object,
  * instance tree, string, or number is copied or converted for Rust. */
 int sn_small_hash(VALUE value, VALUE *entries) {

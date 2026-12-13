@@ -6647,6 +6647,22 @@ RSpec.describe "native VALUE execution" do
     end
   end
 
+  it "retains later record diagnostic exceptions after earlier native failures" do
+    items = {"type" => "object", "properties" => {
+      "id" => {"type" => "integer", "minimum" => 1}, "name" => {"type" => "string", "minLength" => 1}
+    }, "required" => %w[id name], "additionalProperties" => false}
+    native = Schemurai.compile({"items" => items}, backend: :native)
+    calls = []
+    name = Class.new(String).new("entry")
+    name.define_singleton_method(:length) do
+      calls << :length
+      raise "record diagnostic length"
+    end
+    expect { native.validate([{"id" => 0, "name" => name}]) }.to raise_error(RuntimeError, "record diagnostic length")
+    expect(calls).to eq([:length])
+    expect(native.validate([{"id" => 1, "name" => "entry"}]).errors).to be_empty
+  end
+
   it "collects identity Hash diagnostics without the record validity precheck" do
     identity = {"id" => 1}.compare_by_identity
     rules = {"properties" => {"id" => true}}

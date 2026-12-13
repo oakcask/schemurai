@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -41,6 +41,8 @@ jobs:
         run: bundle exec ruby --yjit -Iext/schemurai_native benchmark/native/runtime/comparison.rb
         env:
           BENCHMARK_JSON: native-benchmark.json
+          BENCHMARK_ITERATIONS: "15"
+          BENCHMARK_BATCH: "25"
       - name: Publish benchmark summary
         if: always()
         run: ruby script/native-benchmark-summary native-benchmark.json
@@ -54,6 +56,21 @@ jobs:
         run: |
           ruby extconf.rb
           make
+      - name: Compare object kernels on the same runner
+        run: |
+          mkdir -p .benchmark-base/benchmark/native/runtime .benchmark-base/benchmark/support
+          cp benchmark/support/measurement.rb .benchmark-base/benchmark/support/measurement.rb
+          cp benchmark/native/runtime/comparison.rb .benchmark-base/benchmark/native/runtime/comparison.rb
+          BENCHMARK_JSON=object-base-1.json bundle exec ruby --yjit -I.benchmark-base/ext/schemurai_native .benchmark-base/benchmark/native/runtime/comparison.rb
+          BENCHMARK_JSON=object-head-1.json bundle exec ruby --yjit -Iext/schemurai_native benchmark/native/runtime/comparison.rb
+          BENCHMARK_JSON=object-head-2.json bundle exec ruby --yjit -Iext/schemurai_native benchmark/native/runtime/comparison.rb
+          BENCHMARK_JSON=object-base-2.json bundle exec ruby --yjit -I.benchmark-base/ext/schemurai_native .benchmark-base/benchmark/native/runtime/comparison.rb
+        env:
+          BENCHMARK_GROUP: object
+          BENCHMARK_ITERATIONS: "15"
+          BENCHMARK_BATCH: "25"
+      - name: Publish object comparison
+        run: ruby script/native-benchmark-comparison object
       - name: Compare pattern kernels on the same runner
         run: |
           mkdir -p .benchmark-base/benchmark/native/runtime .benchmark-base/benchmark/support
@@ -112,6 +129,7 @@ jobs:
           name: native-benchmark-${{ matrix.os }}
           path: |
             native-benchmark.json
+            object-*.json
             format-*.json
             pattern-*.json
             integer-*.json
