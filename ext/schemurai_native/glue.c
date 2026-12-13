@@ -2349,7 +2349,9 @@ int sn_string_view(VALUE value, const unsigned char **data, size_t *length) {
 static int pattern_view(VALUE value, const unsigned char **data, size_t *length) {
     int encoding = string_view(value, data, length);
     /* Read CRuby's existing ASCII cache without scanning or changing it. */
-    if (encoding && RB_ENC_CODERANGE(value) == RUBY_ENC_CODERANGE_7BIT) return SN_ENCODING_SEVEN_BIT;
+    int coderange = RB_ENC_CODERANGE(value);
+    if (encoding && coderange == RUBY_ENC_CODERANGE_7BIT) return SN_ENCODING_SEVEN_BIT;
+    if (encoding == SN_ENCODING_UTF8 && coderange == RUBY_ENC_CODERANGE_VALID) return SN_ENCODING_VALID_UTF8;
     return encoding;
 }
 int sn_pattern_view(VALUE value, const unsigned char **data, size_t *length) {

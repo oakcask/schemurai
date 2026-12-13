@@ -213,7 +213,9 @@ impl Content {
         } else {
             if JSON {
                 let encoding = match (BORROWED, encoding) {
-                    (true, ENCODING_UTF8 | ENCODING_SEVEN_BIT) => ENCODING_UTF8,
+                    (true, ENCODING_UTF8 | ENCODING_SEVEN_BIT | ENCODING_VALID_UTF8) => {
+                        ENCODING_UTF8
+                    }
                     (true, ENCODING_ASCII) => ENCODING_ASCII,
                     _ => unsafe { sn_json_encoding(value) },
                 };

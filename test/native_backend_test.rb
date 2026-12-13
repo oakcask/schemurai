@@ -7351,6 +7351,33 @@ RSpec.describe "native VALUE execution" do
     expect(native.validate([value]).errors).to be_empty
   end
 
+  it "rechecks validated Unicode pattern bytes after mutation and encoding changes" do # rubocop:disable RSpec/ExampleLength
+    rule = {"pattern" => "needle"}
+    schemas = [rule, {"items" => rule}, {"patternProperties" => {"needle" => false}}]
+    wrappers = [->(value) { value }, ->(value) { [value] }, ->(value) { {value => 1} }]
+    schemas.zip(wrappers).each do |schema, wrap|
+      native = Schemurai.compile(schema, backend: :native)
+      vm = Schemurai.compile(schema, backend: :vm)
+      value = ("日" * 1365 + "needle").dup
+      expect(value.valid_encoding?).to be(true)
+      [-> { value }, -> { value.setbyte(0, 255) },
+        lambda {
+          value.replace("日needle")
+          value.valid_encoding?
+        },
+        -> { value.force_encoding(Encoding::US_ASCII) },
+        lambda {
+          value.replace("日needl")
+          value.valid_encoding?
+        }].each do |mutate|
+        mutate.call
+        %i[valid? validate].each do |method|
+          expect(capture_validation(native, method, wrap.call(value))).to eq(capture_validation(vm, method, wrap.call(value)))
+        end
+      end
+    end
+  end
+
   it "preserves types and lengths in the native string array scan" do # rubocop:disable RSpec/ExampleLength
     schema = {"$schema" => "https://json-schema.org/draft/2020-12/schema", "prefixItems" => [true],
               "items" => {"type" => "string", "pattern" => "^record[0-9]+$", "minLength" => 7, "maxLength" => 8}}
