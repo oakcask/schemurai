@@ -273,7 +273,7 @@ impl Matcher {
 // Keep short checks in std and skip scanning when Ruby already proved ASCII.
 // The compatibility SIMD API retains early rejection of malformed UTF-8.
 fn valid_encoding(bytes: &[u8], encoding: i32) -> bool {
-    if encoding == ENCODING_SEVEN_BIT {
+    if matches!(encoding, ENCODING_SEVEN_BIT | ENCODING_VALID_UTF8) {
         true
     } else if encoding == ENCODING_ASCII {
         bytes.is_ascii()
@@ -452,6 +452,7 @@ mod tests {
             }
         }
         assert!(valid_encoding(&original, ENCODING_UTF8));
+        assert!(valid_encoding(&original, ENCODING_VALID_UTF8));
         assert!(valid_encoding(b"already classified", ENCODING_SEVEN_BIT));
     }
 }
