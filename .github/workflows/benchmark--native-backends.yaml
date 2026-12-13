@@ -41,6 +41,8 @@ jobs:
         run: bundle exec ruby --yjit -Iext/schemurai_native benchmark/native/runtime/comparison.rb
         env:
           BENCHMARK_JSON: native-benchmark.json
+          BENCHMARK_ITERATIONS: "15"
+          BENCHMARK_BATCH: "25"
       - name: Publish benchmark summary
         if: always()
         run: ruby script/native-benchmark-summary native-benchmark.json
