@@ -392,8 +392,8 @@ impl Engine {
                 indexed.insert(resource, count);
             }
             let names = self.anchor_names.len();
-            for id in resolved_names..names {
-                if let Some(resources) = available.get(&self.anchor_names[id]) {
+            for (id, name) in self.anchor_names.iter().enumerate().skip(resolved_names) {
+                if let Some(resources) = available.get(name) {
                     pending.extend(resources.iter().map(|&resource| (resource, id)));
                 }
             }
