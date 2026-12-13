@@ -44,6 +44,32 @@ mod scratch_tests {
     use super::*;
 
     #[test]
+    fn strict_decoding_matches_simd_at_scratch_and_stream_boundaries() {
+        for length in [127, 128, 129, 255, 256, 257, 8190, 8191, 8192, 8193, 16384] {
+            let json = format!("\"{}\"", "x".repeat(length - 2));
+            let encoded = base64_simd::STANDARD.encode_to_string(&json);
+            let mut output = vec![0; length + 2];
+            assert!(decode_groups(encoded.as_bytes(), &mut output, length));
+            assert_eq!(&output[..length], json.as_bytes());
+            for position in [0, encoded.len() / 2, encoded.len() - 2, encoded.len() - 1] {
+                for byte in [b'!', b'=', b'A', b'B', b'/', 255] {
+                    let mut malformed = encoded.as_bytes().to_vec();
+                    malformed[position] = byte;
+                    let expected = base64_simd::STANDARD.decode_to_vec(&malformed);
+                    let actual = decode_groups(&malformed, &mut output, length);
+                    assert_eq!(
+                        actual,
+                        expected.as_ref().is_ok_and(|bytes| bytes.len() == length)
+                    );
+                    if actual {
+                        assert_eq!(&output[..length], expected.unwrap());
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn reused_decoding_ignores_old_bytes_and_reports_bounded_memory() {
         let caches = runtime::Caches::default();
         let before = unsafe { runtime::sn_caches_size(&caches) };
@@ -237,17 +263,6 @@ fn decode_json_medium(bytes: &[u8], length: usize) -> Verdict {
     decode_json_turbo(bytes, length, &mut scratch)
 }
 
-#[cfg(target_arch = "aarch64")]
-fn decode_json_turbo(bytes: &[u8], length: usize, scratch: &mut [u8]) -> Verdict {
-    let capacity = base64_turbo::STANDARD.decoded_len_estimate(bytes.len());
-    if decode_groups(bytes, &mut scratch[..capacity], length) {
-        json(&scratch[..length])
-    } else {
-        Invalid
-    }
-}
-
-#[cfg(not(target_arch = "aarch64"))]
 fn decode_json_turbo(bytes: &[u8], length: usize, scratch: &mut [u8]) -> Verdict {
     // The slice API requires an initialized upper-bound buffer, including
     // up to two padding bytes beyond the exact decoded length. Only the
@@ -261,13 +276,6 @@ fn decode_json_turbo(bytes: &[u8], length: usize, scratch: &mut [u8]) -> Verdict
 
 // Decode borrowed bytes into the caller's bounded scratch. The STANDARD
 // variant also checks each chunk's alphabet, padding and unused trailing bits.
-#[cfg(target_arch = "aarch64")]
-fn decode_groups(bytes: &[u8], output: &mut [u8], expected: usize) -> bool {
-    use base64_simd::AsOut;
-    matches!(base64_simd::STANDARD.decode(bytes, output.as_out()), Ok(decoded) if decoded.len() == expected)
-}
-
-#[cfg(not(target_arch = "aarch64"))]
 fn decode_groups(bytes: &[u8], output: &mut [u8], expected: usize) -> bool {
     matches!(
         base64_turbo::STANDARD.decode_slice(bytes, output),
