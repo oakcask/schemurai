@@ -999,6 +999,20 @@ impl Execution<'_> {
                             }
                         }
                     } else if let Some(&child) = rules.items.first() {
+                        let record = match self.nodes[child].as_slice() {
+                            [Op::Object(_, object)]
+                                if depth < MAX_EVALUATION_DEPTH
+                                    && !self.caches.dynamic_calls()
+                                    && !self.caches.runtime_order()
+                                    && !object
+                                        .header
+                                        .runtime_required(self.caches, TYPE_OBJECT)
+                                    && object.record.is_some() =>
+                            {
+                                Some(object)
+                            }
+                            _ => None,
+                        };
                         let primitive = match self.nodes[child].as_slice() {
                             [Op::Type(mask, _)]
                                 if mask & TYPE_NUMBER != 0 || mask & TYPE_INTEGER != 0 =>
@@ -1121,6 +1135,11 @@ impl Execution<'_> {
                                             self.needs_diagnostics(child, item, depth + 1)?
                                         }
                                     }
+                                } else if let Some(object) = record {
+                                    let kind = unsafe { sn_shallow_kind(item) };
+                                    kind != TYPE_OBJECT
+                                        || self.object_scan::<true>(object, item, depth + 1, active)
+                                            != Valid
                                 } else {
                                     self.needs_diagnostics(child, item, depth + 1)?
                                 };
