@@ -7,7 +7,7 @@ require "tmpdir"
 platform = ARGV.fetch(0)
 abort "unsupported native gem platform: #{platform}" unless %w[
   x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl aarch64-linux-musl
-  x86_64-darwin arm64-darwin
+  arm64-darwin
 ].include?(platform)
 
 binaries = File.expand_path(ARGV.fetch(1))
