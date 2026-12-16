@@ -23,7 +23,8 @@ The shared `shared--native-gems.yaml` workflow also runs for package-related
 pull requests. Linux binaries are built on native x64/arm64 runners inside
 official Ruby Docker images: Debian bookworm for glibc, Alpine 3.23 for musl.
 macOS binaries are built on Apple Silicon runners with a macOS 14
-deployment target. Rust uses its default CPU target rather than the runner CPU.
+deployment target. Intel Macs use the source gem; precompiled Intel macOS gems
+are no longer published. Rust uses its default CPU target rather than the runner CPU.
 Distributed binaries use `--enable-portable-hash-walk` to avoid private Ruby Hash
 storage assumptions and private symbols across Ruby patch releases. They use
 `--disable-link-ruby` to resolve Ruby symbols from the interpreter rather than

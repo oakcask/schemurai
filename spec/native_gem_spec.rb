@@ -53,6 +53,12 @@ RSpec.describe "native gem packaging" do
     expect(stderr).to include("missing extension for Ruby 4.0")
   end
 
+  it "rejects Intel macOS native packages", :aggregate_failures do
+    _, stderr, status = build_native_gem(["4.0"], "x86_64-darwin")
+    expect(status).not_to be_success
+    expect(stderr).to include("unsupported native gem platform: x86_64-darwin")
+  end
+
   it "rejects Ruby minors excluded by the source gem", :aggregate_failures do
     _, stderr, status = build_native_gem(["3.4"])
     expect(status).not_to be_success
