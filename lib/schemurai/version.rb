@@ -2,5 +2,5 @@
 
 module Schemurai
   # The installed Schemurai version.
-  VERSION = "3.1.2"
+  VERSION = "3.1.1"
 end
