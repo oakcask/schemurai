@@ -9,7 +9,7 @@ permissions:
   contents: read
 env:
   # renovate: datasource=npm depName=pnpm
-  PNPM_VERSION: "12.30.0"
+  PNPM_VERSION: "12.30.1"
   # renovate: datasource=npm depName=renovate
   RENOVATE_VERSION: "44.264"
 jobs:
