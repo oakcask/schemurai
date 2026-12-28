@@ -289,7 +289,7 @@ scans use per-item evaluation so successful scans can poll.
 the selected backend. Pass `backend: :ruby` to force the Ruby oracle or
 `backend: :vm` to ahead-of-time compile schemas for the validator virtual machine.
 Pass `backend: :native` to use the experimental Rust VM extension. Releases
-include precompiled gems on RubyGems.org for CRuby 4.0 on these platforms:
+include precompiled gems on RubyGems.org for CRuby 4.0 and 4.1 on these platforms:
 
 | OS | CPU | libc | Gem platform |
 | --- | --- | --- | --- |

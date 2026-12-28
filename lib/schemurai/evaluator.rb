@@ -9,6 +9,7 @@ require_relative "error_message"
 require_relative "unique_items"
 require_relative "ecma_regexp"
 require_relative "json_pointer"
+require_relative "json_content"
 
 module Schemurai
   module Internal
@@ -225,7 +226,7 @@ module Schemurai
 
       private def valid_content?(schema, value)
         decoded = (schema["contentEncoding"] == "base64") ? Base64.strict_decode64(value) : value
-        JSON.parse(decoded) if schema["contentMediaType"] == "application/json"
+        JsonContent.parse(decoded) if schema["contentMediaType"] == "application/json"
         true
       rescue ArgumentError, JSON::ParserError
         false
@@ -798,7 +799,7 @@ module Schemurai
         end
         return unless schema["contentMediaType"] == "application/json"
 
-        JSON.parse(decoded)
+        JsonContent.parse(decoded)
       rescue ArgumentError, JSON::ParserError
         keyword = (schema["contentEncoding"] == "base64") ? "contentEncoding" : "contentMediaType"
         add_error(keyword) do

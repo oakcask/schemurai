@@ -42,14 +42,14 @@ jobs:
       matrix:
         # A label expands coverage and keeps it expanded on subsequent pushes.
         os: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["ubuntu-24.04", "macos-latest", "windows-latest"]' || '["ubuntu-24.04"]') }}
-        ruby-version: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["4.0.0", "4.0"]' || '["4.0"]') }}
+        ruby-version: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["4.0.0", "4.0", "4.1.0", "4.1"]' || '["4.1"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true
@@ -65,7 +65,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["ubuntu-24.04", "ubuntu-24.04-arm"]' || '["ubuntu-24.04"]') }}
-        ruby-version: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["4.0.0", "4.0"]' || '["4.0"]') }}
+        ruby-version: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["4.0.0", "4.0", "4.1.0", "4.1"]' || '["4.1"]') }}
         extconf-args: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'workflow:enable-differential') && '["", "--enable-portable-hash-walk"]' || '[""]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby-version }}
           bundler-cache: true

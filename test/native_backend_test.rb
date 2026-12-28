@@ -7562,12 +7562,13 @@ RSpec.describe "native VALUE execution" do
       GC.verify_compaction_references(double_heap: true, toward: :empty)
       regexp = original.call(source, budget)
       match = regexp.method(:match?)
-      regexp.define_singleton_method(:match?) do |value|
+      observed = Object.new
+      observed.define_singleton_method(:match?) do |value|
         matches += 1
         GC.verify_compaction_references(double_heap: true, toward: :empty) if matches <= 6
         match.call(value)
       end
-      regexp
+      observed
     end
     allow_any_instance_of(vm_class).to receive(:valid?).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(vm_class).to receive(:validate).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance

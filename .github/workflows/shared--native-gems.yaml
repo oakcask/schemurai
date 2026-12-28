@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["4.0"]
+        ruby: ["4.0", "4.1"]
         libc: [gnu, musl]
         cpu: [x86_64, aarch64]
         include:
@@ -31,7 +31,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - name: Compile Linux extension
         env:
-          RUBY_IMAGE: ruby:${{ matrix.ruby }}-${{ matrix.libc == 'musl' && 'alpine3.23' || 'bookworm' }}
+          RUBY_IMAGE: ruby:${{ matrix.ruby }}-${{ matrix.libc == 'musl' && (matrix.ruby == '4.0' && 'alpine3.23' || 'alpine3.25') || 'bookworm' }}
           LIBC: ${{ matrix.libc }}
         run: docker run --rm --volume "$PWD:$PWD" --workdir "$PWD" "$RUBY_IMAGE" sh script/build-native-linux "$LIBC"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -41,15 +41,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby: ["4.0"]
-        os: [macos-15]
-        include:
-          - os: macos-15
-            platform: arm64-darwin
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 20
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
@@ -57,19 +49,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
-          ruby-version: ${{ matrix.ruby }}
+          ruby-version: "4.0"
       - name: Install Rust toolchain
         run: |
           rustup toolchain install
           toolchain=$(rustup show active-toolchain)
           rustup default "${toolchain%% *}"
-      - name: Compile macOS extension
+      - name: Compile macOS extension for Ruby 4.0
+        run: ruby script/build-native-extension native
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1"
+      - name: Compile macOS extension for Ruby 4.1
         run: ruby script/build-native-extension native
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: native-extension-${{ matrix.platform }}-${{ matrix.ruby }}
+          name: native-extension-arm64-darwin-all
           path: native/
           if-no-files-found: error
 
@@ -90,7 +87,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
       - name: Collect all Ruby ABIs for this platform
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -113,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["4.0.0", "4.0"]
+        ruby: ["4.0.0", "4.0", "4.1.0", "4.1"]
         libc: [gnu, musl]
         cpu: [x86_64, aarch64]
         include:
@@ -133,7 +130,7 @@ jobs:
           path: pkg
       - name: Install and test without build tools
         env:
-          RUBY_IMAGE: ruby:${{ matrix.ruby }}-${{ matrix.libc == 'musl' && 'alpine3.23' || 'slim-bookworm' }}
+          RUBY_IMAGE: ruby:${{ matrix.ruby }}-${{ matrix.libc == 'musl' && (startsWith(matrix.ruby, '4.0') && 'alpine3.23' || 'alpine3.25') || 'slim-bookworm' }}
           SCHEMURAI_NATIVE_PLATFORM: ${{ matrix.cpu }}-linux-${{ matrix.libc }}
         run: >-
           docker run --rm --volume "$PWD:$PWD" --workdir "$PWD"
@@ -142,28 +139,41 @@ jobs:
 
   test-macos:
     needs: package
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby: ["4.0.0", "4.0"]
-        os: [macos-15]
-        include:
-          - os: macos-15
-            platform: arm64-darwin
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    runs-on: macos-15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
-          ruby-version: ${{ matrix.ruby }}
+          ruby-version: "4.0.0"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: gem-${{ matrix.platform }}
+          name: gem-arm64-darwin
           path: pkg
-      - name: Install and test without build tools
+      - name: Test native gem on Ruby 4.0.0
         env:
-          SCHEMURAI_NATIVE_PLATFORM: ${{ matrix.platform }}
+          SCHEMURAI_NATIVE_PLATFORM: arm64-darwin
+        run: ruby script/test-native-gem pkg/*.gem
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.0"
+      - name: Test native gem on latest Ruby 4.0
+        env:
+          SCHEMURAI_NATIVE_PLATFORM: arm64-darwin
+        run: ruby script/test-native-gem pkg/*.gem
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1.0"
+      - name: Test native gem on Ruby 4.1.0
+        env:
+          SCHEMURAI_NATIVE_PLATFORM: arm64-darwin
+        run: ruby script/test-native-gem pkg/*.gem
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1"
+      - name: Test native gem on latest Ruby 4.1
+        env:
+          SCHEMURAI_NATIVE_PLATFORM: arm64-darwin
         run: ruby script/test-native-gem pkg/*.gem
