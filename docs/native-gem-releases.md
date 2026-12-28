@@ -38,10 +38,10 @@ sources or extension build hooks. Its loader chooses the binary for the running
 Ruby minor, and its Ruby requirement excludes minors without a binary.
 
 The current Ruby ABI matrix contains 4.0 and 4.1. To add a supported minor,
-extend the `ruby` axes in both build jobs and both test jobs. Keep the earliest
-and latest patch releases in the test axes. All supported minors must be
-packaged together: do not publish separate gems with the same version and
-platform for each Ruby ABI.
+extend the Linux `ruby` axes and the sequential macOS build and test steps.
+Keep the earliest and latest patch releases in the test coverage. All supported
+minors must be packaged together: do not publish separate gems with the same
+version and platform for each Ruby ABI.
 
 `script/test-native-gem` installs each assembled gem in an isolated gem home
 with only Ruby on PATH, then exercises Ruby, VM, and native validation via
