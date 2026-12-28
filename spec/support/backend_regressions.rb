@@ -55,7 +55,7 @@ RSpec.shared_examples "backend regressions" do |backend|
     end
   end
 
-  it "rejects lone surrogate escapes in JSON content", :aggregate_failures do
+  it "rejects lone surrogate escapes in JSON content", :aggregate_failures do # rubocop:disable RSpec/ExampleLength
     schema = {"contentMediaType" => "application/json"}
     validator = Schemurai.compile(schema, content: true, backend: backend)
     ['"\\uDC00"', '["\\uDC00"]', '{"\\uDC00":1}'].each do |value|

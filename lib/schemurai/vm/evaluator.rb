@@ -497,7 +497,7 @@ module Schemurai
         decoded = rules.decode_base64 ? Base64.strict_decode64(value) : value
         return unless rules.parse_json
 
-        JSON.parse(decoded)
+        Internal::JsonContent.parse(decoded)
       rescue ArgumentError, JSON::ParserError
         keyword = rules.decode_base64 ? "contentEncoding" : "contentMediaType"
         add_error(keyword) do
