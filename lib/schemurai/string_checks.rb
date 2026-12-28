@@ -5,6 +5,7 @@ require "json"
 require "ipaddr"
 require_relative "ecma_regexp"
 require_relative "error_message"
+require_relative "json_content"
 
 module Schemurai
   module Internal
@@ -52,7 +53,7 @@ module Schemurai
 
         private def valid_content?(rules, value)
           decoded = rules.decode_base64 ? Base64.strict_decode64(value) : value
-          JSON.parse(decoded) if rules.parse_json
+          JsonContent.parse(decoded) if rules.parse_json
           true
         rescue ArgumentError, JSON::ParserError
           false

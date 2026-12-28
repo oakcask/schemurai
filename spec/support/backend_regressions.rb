@@ -55,6 +55,16 @@ RSpec.shared_examples "backend regressions" do |backend|
     end
   end
 
+  it "rejects lone surrogate escapes in JSON content", :aggregate_failures do
+    schema = {"contentMediaType" => "application/json"}
+    validator = Schemurai.compile(schema, content: true, backend: backend)
+    ['"\\uDC00"', '["\\uDC00"]', '{"\\uDC00":1}'].each do |value|
+      expect(validator.valid?(value)).to be(false), value
+    end
+    expect(validator.valid?('"\\uD800\\uDC00"')).to be(true)
+    expect(validator.valid?('"\\\\uDC00"')).to be(true)
+  end
+
   it "matches JSON and Base64 syntax after seeded byte mutations", :aggregate_failures, :fuzz do # rubocop:disable RSpec/ExampleLength
     random = Random.new(42)
     seeds = ['{"a":[1,-2.5e+20,true,false,null,"a\\n\\u1234"]}', '"日本"', "[{},[],0]", " 123.456e-7 "]
