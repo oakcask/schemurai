@@ -80,6 +80,10 @@ jobs:
             ruby-version: "4.0.0"
           - os: ubuntu-24.04-arm
             ruby-version: "4.0"
+          - os: ubuntu-24.04
+            ruby-version: "4.1.0"
+          - os: ubuntu-24.04-arm
+            ruby-version: "4.1"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
