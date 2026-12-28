@@ -44,6 +44,18 @@ mod scratch_tests {
     use super::*;
 
     #[test]
+    fn rejects_unpaired_low_surrogates_in_plain_and_decoded_json() {
+        let scratch = Scratch::default();
+        for source in [br#""\uDC00""#.as_slice(), br#"["\uDC00"]""#, br#"{"\uDC00":1}""#] {
+            assert_eq!(json(source), Invalid);
+            let encoded = base64_simd::STANDARD.encode_to_string(source);
+            assert_eq!(scratch.decode(encoded.as_bytes(), source.len()), Invalid);
+        }
+        assert_eq!(json(br#""\uD800\uDC00""#.as_slice()), Valid);
+        assert_eq!(json(br#""\\uDC00""#.as_slice()), Valid);
+    }
+
+    #[test]
     fn strict_decoding_matches_simd_at_scratch_and_stream_boundaries() {
         for length in [127, 128, 129, 255, 256, 257, 8190, 8191, 8192, 8193, 16384] {
             let json = format!("\"{}\"", "x".repeat(length - 2));
@@ -606,6 +618,8 @@ impl<I: Input> Parser<I> {
                                 if !(0xDC00..=0xDFFF).contains(&low) {
                                     return false;
                                 }
+                            } else if (0xDC00..=0xDFFF).contains(&code) {
+                                return false;
                             }
                         }
                         _ => return false,
