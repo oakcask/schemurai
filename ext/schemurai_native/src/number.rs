@@ -377,13 +377,11 @@ impl Limit {
     // Wide schema bounds remain rooted Ruby handles, with no digit export.
     fn integer_order(&self, value: Value, integer: Option<i128>, sign: i32) -> Option<Ordering> {
         if let Some(exact) = self.exact {
-            return Some(integer.map_or_else(
-                || {
-                    if sign > 0 {
-                        Ordering::Greater
-                    } else {
-                        Ordering::Less
-                    }
+            return Some(integer.map_or(
+                if sign > 0 {
+                    Ordering::Greater
+                } else {
+                    Ordering::Less
                 },
                 |n| compare_integer(n, exact),
             ));
