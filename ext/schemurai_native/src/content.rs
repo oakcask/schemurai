@@ -46,7 +46,11 @@ mod scratch_tests {
     #[test]
     fn rejects_unpaired_low_surrogates_in_plain_and_decoded_json() {
         let scratch = Scratch::default();
-        for source in [br#""\uDC00""#.as_slice(), br#"["\uDC00"]""#, br#"{"\uDC00":1}""#] {
+        for source in [
+            br#""\uDC00""#.as_slice(),
+            br#"["\uDC00"]""#,
+            br#"{"\uDC00":1}""#,
+        ] {
             assert_eq!(json(source), Invalid);
             let encoded = base64_simd::STANDARD.encode_to_string(source);
             assert_eq!(scratch.decode(encoded.as_bytes(), source.len()), Invalid);
