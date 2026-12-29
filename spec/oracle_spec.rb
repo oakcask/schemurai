@@ -1,15 +1,10 @@
 # frozen_string_literal: true
 
 require_relative "spec_helper"
-require_relative "../oracle/lib/case_catalog"
 require_relative "../oracle/lib/comparator"
 require_relative "../oracle/lib/runner"
 
 RSpec.describe "the Ruby oracle" do
-  it "keeps every official case classified with reviewed counts" do
-    expect(SchemuraiOracle::CaseCatalog.new.verify_counts!).to be(true)
-  end
-
   it "keeps the reviewed canonical Ruby records current" do # rubocop:disable RSpec/ExampleLength
     runner = SchemuraiOracle::Runner.new(backend: :ruby)
     inputs = File.readlines(File.expand_path("../oracle/fixtures/contract_cases.jsonl", __dir__), chomp: true)

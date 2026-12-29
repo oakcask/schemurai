@@ -53,7 +53,7 @@ RSpec.describe "the #{backend} evaluator" do
     catalog = SchemuraiOracle::CaseCatalog.new
     caps = [{max_errors: 100_000}, {timeout: 10}, {max_errors: 100_000, timeout: 10}]
     catalog.each_case.select { |record| record.classification == "selected" }.each do |record|
-      validator = Schemurai.compile(record.schema, schemas: catalog.remotes, backend: backend, **record.options.transform_keys(&:to_sym))
+      validator = Schemurai.compile(record.schema, schemas: record.schemas, backend: backend, **record.options.transform_keys(&:to_sym))
       expected = validator.validate(record.instance)
       caps.each do |limits|
         expect(validator.validate(record.instance, **limits).errors).to eq(expected.errors), record.id
