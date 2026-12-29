@@ -4772,14 +4772,13 @@ RSpec.describe "native VALUE execution" do
   end
 
   it "collects every official unevaluated-location diagnostic without VM evaluation" do # rubocop:disable RSpec/ExampleLength
-    remotes = SchemuraiOracle::CaseCatalog.new.remotes
+    catalog = SchemuraiOracle::CaseCatalog.new
+    paths = %w[unevaluatedItems.json unevaluatedProperties.json]
     cases = %w[draft2019-09 draft2020-12].flat_map do |draft|
-      %w[unevaluatedItems unevaluatedProperties].flat_map do |keyword|
-        JSON.parse(File.read("references/JSON-Schema-Test-Suite/tests/#{draft}/#{keyword}.json")).map do |group|
-          schema = group.fetch("schema")
-          vm = Schemurai.compile(schema, schemas: remotes, backend: :vm)
-          [Schemurai.compile(schema, schemas: remotes, backend: :native), group.fetch("tests").map { |test| [test.fetch("data"), vm.validate(test.fetch("data")).errors] }]
-        end
+      catalog.each_group(draft, paths: paths).map do |group|
+        vm = Schemurai.compile(group.schema, backend: :vm, **group.compile_options)
+        native = Schemurai.compile(group.schema, backend: :native, **group.compile_options)
+        [native, group.tests.map { |test| [test.fetch("data"), vm.validate(test.fetch("data")).errors] }]
       end
     end
     allow_any_instance_of(vm_class).to receive(:validate).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
@@ -4973,16 +4972,13 @@ RSpec.describe "native VALUE execution" do
   end
 
   it "diagnoses every official dependency case without VM evaluation" do # rubocop:disable RSpec/ExampleLength
-    cases = %w[draft7 draft2019-09 draft2020-12].flat_map do |draft|
-      %w[dependencies dependentRequired dependentSchemas].flat_map do |keyword|
-        path = "references/JSON-Schema-Test-Suite/tests/#{draft}/#{keyword}.json"
-        next [] unless File.file?(path)
-
-        JSON.parse(File.read(path)).map do |group|
-          schema = group.fetch("schema")
-          vm = Schemurai.compile(schema, backend: :vm)
-          [Schemurai.compile(schema, backend: :native), group.fetch("tests").map { |test| [test.fetch("data"), vm.validate(test.fetch("data")).errors] }]
-        end
+    catalog = SchemuraiOracle::CaseCatalog.new
+    paths = %w[optional/dependencies-compatibility.json dependentRequired.json dependentSchemas.json]
+    cases = SchemuraiOracle::CaseCatalog::DIALECTS.keys.flat_map do |draft|
+      catalog.each_group(draft, paths: paths).map do |group|
+        vm = Schemurai.compile(group.schema, backend: :vm, **group.compile_options)
+        native = Schemurai.compile(group.schema, backend: :native, **group.compile_options)
+        [native, group.tests.map { |test| [test.fetch("data"), vm.validate(test.fetch("data")).errors] }]
       end
     end
     allow_any_instance_of(vm_class).to receive(:validate).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
@@ -5257,13 +5253,14 @@ RSpec.describe "native VALUE execution" do
   end
 
   it "executes official opt-in content assertions without VM evaluation" do # rubocop:disable RSpec/ExampleLength
-    cases = %w[draft7 draft2019-09 draft2020-12].flat_map do |draft|
-      candidates = ["references/JSON-Schema-Test-Suite/tests/#{draft}/content.json", "references/JSON-Schema-Test-Suite/tests/#{draft}/optional/content.json"]
-      path = candidates.find { |candidate| File.file?(candidate) }
-      JSON.parse(File.read(path)).map do |group|
-        schema = group.fetch("schema")
-        vm = Schemurai.compile(schema, content: true, backend: :vm)
-        [Schemurai.compile(schema, content: true, backend: :native), group.fetch("tests").map { |test| [test.fetch("data"), vm.valid?(test.fetch("data")), vm.validate(test.fetch("data")).errors] }]
+    catalog = SchemuraiOracle::CaseCatalog.new
+    paths = %w[content.json optional/content.json]
+    cases = SchemuraiOracle::CaseCatalog::DIALECTS.keys.flat_map do |draft|
+      catalog.each_group(draft, paths: paths).map do |group|
+        options = group.compile_options.merge(content: true)
+        vm = Schemurai.compile(group.schema, backend: :vm, **options)
+        native = Schemurai.compile(group.schema, backend: :native, **options)
+        [native, group.tests.map { |test| [test.fetch("data"), vm.valid?(test.fetch("data")), vm.validate(test.fetch("data")).errors] }]
       end
     end
     allow_any_instance_of(vm_class).to receive(:valid?).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
@@ -5571,21 +5568,18 @@ RSpec.describe "native VALUE execution" do
   end
 
   it "executes all supported official format cases without VM evaluation" do # rubocop:disable RSpec/ExampleLength
-    formats = %w[date time date-time duration ipv4 ipv6 uuid json-pointer relative-json-pointer]
+    catalog = SchemuraiOracle::CaseCatalog.new
     allow_any_instance_of(vm_class).to receive(:valid?).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(vm_class).to receive(:validate).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
-    %w[draft7 draft2019-09 draft2020-12].each do |draft|
-      formats.each do |format|
-        path = "references/JSON-Schema-Test-Suite/tests/#{draft}/optional/format/#{format}.json"
-        next unless File.file?(path)
+    SchemuraiOracle::CaseCatalog::DIALECTS.each_key do |draft|
+      catalog.each_group(draft).each do |group|
+        next unless group.feature == "format" && group.classification == "selected"
 
-        JSON.parse(File.read(path)).each do |group|
-          validator = Schemurai.compile(group.fetch("schema"), format: true, backend: :native)
-          group.fetch("tests").each do |record|
-            value = record.fetch("data")
-            expect(validator.valid?(value)).to eq(record.fetch("valid")), "#{draft}/#{format}: #{record.fetch("description")}"
-            expect(validator.validate(value).valid?).to be(true) if record.fetch("valid")
-          end
+        validator = Schemurai.compile(group.schema, backend: :native, **group.compile_options)
+        group.tests.each do |record|
+          value = record.fetch("data")
+          expect(validator.valid?(value)).to eq(record.fetch("valid")), "#{draft}/#{group.description}: #{record.fetch("description")}"
+          expect(validator.validate(value).valid?).to be(true) if record.fetch("valid")
         end
       end
     end
@@ -7102,14 +7096,14 @@ RSpec.describe "native VALUE execution" do
   end
 
   it "executes the official dynamic and recursive reference cases without VM evaluation" do # rubocop:disable RSpec/ExampleLength
-    remotes = SchemuraiOracle::CaseCatalog.new.remotes
-    paths = ["references/JSON-Schema-Test-Suite/tests/draft2020-12/dynamicRef.json", "references/JSON-Schema-Test-Suite/tests/draft2019-09/recursiveRef.json"]
+    catalog = SchemuraiOracle::CaseCatalog.new
+    paths = {"draft2020-12" => %w[dynamicRef.json], "draft2019-09" => %w[recursiveRef.json]}
     allow_any_instance_of(vm_class).to receive(:valid?).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
-    paths.each do |path|
-      JSON.parse(File.read(path)).each do |group|
-        validator = Schemurai.compile(group.fetch("schema"), schemas: remotes, backend: :native)
-        group.fetch("tests").each do |record|
-          expect(validator.valid?(record.fetch("data"))).to eq(record.fetch("valid")), "#{group.fetch("description")}: #{record.fetch("description")}"
+    paths.each do |draft, files|
+      catalog.each_group(draft, paths: files).each do |group|
+        validator = Schemurai.compile(group.schema, backend: :native, **group.compile_options)
+        group.tests.each do |record|
+          expect(validator.valid?(record.fetch("data"))).to eq(record.fetch("valid")), "#{group.description}: #{record.fetch("description")}"
         end
       end
     end
@@ -7708,8 +7702,9 @@ RSpec.describe "native VALUE execution" do
   end
 
   it "selects recursive overrides through conditional resources without leaking scope" do # rubocop:disable RSpec/ExampleLength
-    schema = JSON.parse(File.read("references/JSON-Schema-Test-Suite/tests/draft2019-09/recursiveRef.json"))[7].fetch("schema")
-    schema["if"] = {"propertyNames" => {"enum" => ["alpha"]}}
+    groups = SchemuraiOracle::CaseCatalog.new.each_group("draft2019-09", paths: %w[recursiveRef.json])
+    group = groups.find { |candidate| candidate.description.end_with?("multiple dynamic paths to the $recursiveRef keyword") }
+    schema = group.schema.merge("if" => {"propertyNames" => {"enum" => ["alpha"]}})
     validator = Schemurai.compile(schema, backend: :native)
     allow_any_instance_of(vm_class).to receive(:valid?).and_raise("VM execution") # rubocop:disable RSpec/AnyInstance
     expect(validator.valid?({"alpha" => 1.1})).to be(true)

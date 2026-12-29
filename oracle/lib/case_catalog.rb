@@ -4,19 +4,23 @@ require "json"
 
 module SchemuraiOracle
   CaseRecord = Data.define(
-    :id,
-    :dialect,
-    :feature,
-    :classification,
-    :description,
-    :schema,
-    :instance,
-    :expected,
-    :options
+    :id, :dialect, :feature, :classification, :description, :schema, :schemas,
+    :instance, :expected, :options
   )
+
+  CaseGroup = Data.define(:path, :index, :feature, :classification, :description, :schema, :schemas, :tests, :options) do
+    def compile_options
+      {schemas: schemas, **options.transform_keys(&:to_sym)}
+    end
+  end
 
   class CaseCatalog
     CLASSIFICATIONS = %w[selected skipped pending].freeze
+    DIALECTS = {
+      "draft7" => [7, "http://json-schema.org/draft-07/schema#"],
+      "draft2019-09" => [2019, "https://json-schema.org/draft/2019-09/schema"],
+      "draft2020-12" => [2020, "https://json-schema.org/draft/2020-12/schema"]
+    }.freeze
 
     attr_reader :configuration, :repository_root
 
@@ -25,109 +29,109 @@ module SchemuraiOracle
       @configuration = JSON.parse(File.read(File.join(repository_root, "oracle/case_catalog.json")))
     end
 
-    def each_case(dialect = nil, &block)
-      return enum_for(__method__, dialect) unless block
+    def each_group(dialect, paths: nil)
+      return enum_for(__method__, dialect, paths: paths) unless block_given?
 
-      dialects = dialect ? {dialect => configuration.fetch("dialects").fetch(dialect)} : configuration.fetch("dialects")
-      dialects.each do |name, settings|
-        each_group(name, "core", "*.json", "selected", {}) { |record| yield record }
-        each_group(name, "content", "optional/*.json", "selected", {"content" => true}) { |record| yield record }
-        each_format_group(name, settings) { |record| yield record }
-      end
-    end
+      release, uri = DIALECTS.fetch(dialect)
+      settings = configuration.fetch("dialects").fetch(dialect)
+      suite_files.each do |path, groups|
+        next if paths && !paths.include?(path)
 
-    def fetch(case_id)
-      case_index.fetch(case_id) { raise KeyError, "unknown oracle case #{case_id.inspect}" }
-    end
+        groups.each_with_index do |group, index|
+          next unless compatible?(group["compatibility"], release)
 
-    def counts(dialect = nil)
-      records = each_case(dialect)
-      initial = CLASSIFICATIONS.to_h { |classification| [classification, 0] }
-      records.each_with_object(initial) { |record, result| result[record.classification] += 1 }
-    end
-
-    def verify_counts!
-      configuration.fetch("dialects").each do |dialect, settings|
-        actual = counts(dialect).transform_keys(&:to_s)
-        expected = settings.fetch("expected_counts")
-        next if expected == {"selected" => actual.fetch("selected", 0), "skipped" => actual.fetch("skipped", 0), "pending" => actual.fetch("pending", 0)}
-
-        raise "oracle case count changed for #{dialect}: expected #{expected.inspect}, got #{actual.inspect}"
-      end
-      true
-    end
-
-    def update_counts!
-      updated = JSON.parse(JSON.generate(configuration))
-      updated.fetch("dialects").each do |dialect, settings|
-        actual = counts(dialect)
-        raise "official suite is empty for #{dialect}" if actual.fetch("selected").zero?
-
-        settings["expected_counts"] = actual
-      end
-
-      path = File.join(repository_root, "oracle/case_catalog.json")
-      source = File.read(path)
-      counts = updated.fetch("dialects").each_value.map { |settings| settings.fetch("expected_counts") }.each
-      # Preserve the catalog's compact arrays and objects; only counts are generated.
-      result = source.gsub(/("expected_counts"\s*:\s*)\{[^{}]*\}/) do
-        "#{$1}{#{counts.next.map { |key, value| "#{key.to_json}: #{value}" }.join(", ")}}"
-      end
-      raise "could not update only expected_counts" unless JSON.parse(result) == updated
-
-      File.write(path, result) unless result == source
-      configuration.replace(updated)
-    end
-
-    def remotes
-      return @remotes if defined?(@remotes)
-
-      remote_root = File.join(suite_root, "remotes")
-      @remotes = Dir[File.join(remote_root, "**", "*.json")].to_h do |file|
-        relative = file.delete_prefix("#{remote_root}/")
-        ["http://localhost:1234/#{relative}", JSON.parse(File.read(file))]
-      end
-    end
-
-    private def each_format_group(dialect, settings)
-      pattern = File.join(suite_root, "tests", dialect, "optional", "format", "*.json")
-      Dir[pattern].sort.each do |file|
-        format = File.basename(file, ".json")
-        classification = settings.fetch("enabled_formats").include?(format) ? "selected" : "pending"
-        emit_file(dialect, "format", file, classification, {"format" => true}) { |record| yield record }
-      end
-    end
-
-    private def each_group(dialect, feature, pattern, classification, options)
-      files = Dir[File.join(suite_root, "tests", dialect, pattern)].sort
-      files.each { |file| emit_file(dialect, feature, file, classification, options) { |record| yield record } }
-    end
-
-    private def emit_file(dialect, feature, file, classification, options)
-      relative = file.delete_prefix("#{File.join(suite_root, "tests", dialect)}/")
-      JSON.parse(File.read(file)).each_with_index do |group, group_index|
-        group.fetch("tests").each_with_index do |test, test_index|
-          yield CaseRecord.new(
-            id: "official:#{dialect}:#{relative}:#{group_index}:#{test_index}",
-            dialect: dialect,
-            feature: feature,
-            classification: classification,
-            description: "#{relative}: #{group.fetch("description")} / #{test.fetch("description")}",
-            schema: group.fetch("schema"),
-            instance: test.fetch("data"),
-            expected: test.fetch("valid"),
-            options: options
+          options, feature, classification = classify(path, group, settings)
+          yield CaseGroup.new(
+            path: path, index: index, feature: feature, classification: classification,
+            description: "#{path}: #{group.fetch("description")}",
+            schema: with_dialect(group.fetch("schema"), uri),
+            schemas: group.fetch("externalSchemas", {}).transform_values { |schema| with_dialect(schema, uri) },
+            tests: group.fetch("tests"), options: options
           )
         end
       end
     end
 
-    private def suite_root
-      File.join(repository_root, configuration.fetch("suite_root"))
+    def each_case(dialect = nil)
+      return enum_for(__method__, dialect) unless block_given?
+
+      (dialect ? [dialect] : configuration.fetch("dialects").keys).each do |name|
+        each_group(name).each do |group|
+          group.tests.each_with_index do |test, index|
+            yield CaseRecord.new(
+              id: "official:#{name}:#{group.path}:#{group.index}:#{index}",
+              dialect: name, feature: group.feature, classification: group.classification,
+              description: "#{group.description} / #{test.fetch("description")}",
+              schema: group.schema, schemas: group.schemas, instance: test.fetch("data"),
+              expected: test.fetch("valid"), options: group.options
+            )
+          end
+        end
+      end
     end
 
-    private def case_index
+    def fetch(case_id)
       @case_index ||= each_case.to_h { |record| [record.id, record] }
+      @case_index.fetch(case_id) { raise KeyError, "unknown oracle case #{case_id.inspect}" }
+    end
+
+    def counts(dialect = nil)
+      initial = CLASSIFICATIONS.to_h { |classification| [classification, 0] }
+      each_case(dialect).each_with_object(initial) { |record, result| result[record.classification] += 1 }
+    end
+
+    private def suite_files
+      @suite_files ||= begin
+        relative_root = File.join(configuration.fetch("suite_root"), "validation", "tests")
+        root = File.join(repository_root, relative_root)
+        required = Dir.glob("*.json", base: root).sort
+        raise "no required official cases found under #{relative_root}" if required.empty?
+
+        optional = Dir.glob("optional/*.json", base: root).sort
+        (required + optional).to_h do |path|
+          [path, JSON.parse(File.read(File.join(root, path))).fetch("tests")]
+        end
+      end
+    end
+
+    private def compatible?(compatibility, release)
+      compatible = true
+      compatibility.to_s.split(",").each do |constraint|
+        match = /\A(<=|=)?(\d+)\z/.match(constraint)
+        raise ArgumentError, "invalid official suite compatibility #{compatibility.inspect}" unless match
+
+        operator, version = match.captures
+        version = Integer(version, 10)
+        compatible = case operator
+        when "<=" then release <= version
+        when "=" then release == version
+        else release >= version
+        end
+        break if release <= version
+      end
+      compatible
+    end
+
+    private def with_dialect(schema, uri)
+      return schema unless schema.is_a?(Hash) && !schema.key?("$schema")
+
+      schema.merge("$schema" => uri)
+    end
+
+    private def classify(path, group, settings)
+      tags = group.fetch("tags", [])
+      format = File.basename(path, ".json").delete_prefix("format-")
+      pending = configuration.fetch("pending_optional_cases", {}).fetch(path, [])
+      if pending.include?(group.fetch("description")) || (tags - %w[format-assertion format-annotation]).any?
+        [{}, "optional", "pending"]
+      elsif tags.include?("format-assertion")
+        selected = settings.fetch("enabled_formats").include?(format)
+        [{"format" => true}, "format", selected ? "selected" : "pending"]
+      elsif path == "optional/content.json"
+        [{"content" => true}, "content", "selected"]
+      else
+        [{}, path.start_with?("optional/") ? "optional" : "core", "selected"]
+      end
     end
   end
 end

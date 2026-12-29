@@ -30,7 +30,7 @@ module SchemuraiOracle
         return {
           "schema" => record.schema,
           "instance" => record.instance,
-          "schemas" => @catalog.remotes,
+          "schemas" => record.schemas,
           "options" => record.options,
           "expected" => record.expected
         }
