@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.3](https://github.com/oakcask/schemurai/compare/v3.1.2...v3.1.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** update dependency release-please to v17.13.1 ([#337](https://github.com/oakcask/schemurai/issues/337)) ([9baa8a2](https://github.com/oakcask/schemurai/commit/9baa8a265b8b57861f221e0e14265ce71fd963e6))
+
 ## [3.1.2](https://github.com/oakcask/schemurai/compare/v3.1.1...v3.1.2) (2026-12-17)
 
 
